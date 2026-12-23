@@ -29,6 +29,31 @@ describe("filter", () => {
         });
     });
 
+    it('returns the values tested even if the array changes before completion', (done) => {
+        const input = [0, 1, undefined];
+        const callbacks = [];
+        async.filter(input, (value, callback) => {
+            callbacks.push(() => callback(null, value !== 1));
+        }, (err, results) => {
+            expect(err).to.equal(null);
+            expect(results).to.eql([0, undefined]);
+            done();
+        });
+
+        input.splice(0, input.length, 2);
+        callbacks.reverse().forEach(finish => finish());
+    });
+
+    it('does not read a passing array element twice', async () => {
+        let reads = 0;
+        const input = Object.defineProperty([], 0, {
+            get() { return ++reads; }
+        });
+        const results = await async.rejectSeries(input, async value => value > 1);
+        expect(results).to.eql([1]);
+        expect(reads).to.equal(1);
+    });
+
     it('filter original untouched', (done) => {
         var a = [3,1,2];
         async.filter(a, (x, callback) => {
